@@ -68,6 +68,30 @@ void Camera3D::drawFromPos(Shader* sdr, Vec3f offset)
 void Camera3D::drawFromPos(Shader* sdr) {
     drawFromPos(sdr, {0, 0, 0});
 }
+Camera3D::DrawBase Camera3D::getDrawBase(Shader* sdr) const
+{
+    updateRegAndSubPos();
+
+    DrawBase base;
+    base.eye = lPos+vel*(float)getTickProgress()+getPerspectiveWorldOffset();
+    base.matrixTakesOffset = !useOverrideMatrix;
+    base.cMatrix = useOverrideMatrix ? overrideMatrix : buildViewProj(base.eye, (rotVec*perspectiveDir+extraRotVec).normalized());
+
+    const std::string& uniCamPos = sdr->getUniformCamPos();
+    const std::string& uniCamMat = sdr->getUniformCamMatrix();
+    if(uniCamPos!="") base.camPosLoc = sdr->getUniformLoc(uniCamPos);
+    if(uniCamMat!="") base.camMatrixLoc = sdr->getUniformLoc(uniCamMat);
+    return base;
+}
+void Camera3D::drawFromBase(const DrawBase& base, Vec3f offset)
+{
+    glUniform3f(base.camPosLoc, base.eye.x+offset.x, base.eye.y+offset.y, base.eye.z+offset.z);
+
+    glm::mat4 cMat = base.cMatrix;
+    //A view matrix is a rotation applied after translating by -eye, so moving the eye changes only the last column.
+    if(base.matrixTakesOffset) cMat[3] = base.cMatrix*glm::vec4(-offset.x, -offset.y, -offset.z, 1.0f);
+    glUniformMatrix4fv(base.camMatrixLoc, 1, GL_FALSE, glm::value_ptr(cMat));
+}
 void Camera3D::setPerspective(Vec3f perspectiveOffset, float perspectiveDir) {
     Camera3D::perspectiveOffset = perspectiveOffset;
     Camera3D::perspectiveDir = perspectiveDir;

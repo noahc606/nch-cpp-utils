@@ -64,6 +64,44 @@ void Mesh::draw(Shader* shader, Camera3D* cam) const
     //Create model matrix with scale, rotation, and center of rotation
     shader->setModelMatrix(scale, rotation, centerOfRotation);
 
+    bindAtlases(shader);
+
+    VAO::bind(glVAO);
+    assert(glIsVertexArray(glVAO) == GL_TRUE);
+    glDrawElements(GL_TRIANGLES, drawnIndexCount, GL_UNSIGNED_INT, nullptr);
+    VAO::unbind();
+
+    unbindAtlases(atlases);
+}
+Mesh::DrawRun Mesh::beginRun(Shader* shader, Camera3D* cam, const Mesh& atlasSource)
+{
+    shader->useProgram();
+
+    DrawRun run;
+    run.camRegPos = cam->getRegPos();
+    run.camBase = cam->getDrawBase(shader);
+    run.atlases = atlasSource.atlases;
+
+    shader->resetModelMatrix();
+    atlasSource.bindAtlases(shader);
+    return run;
+}
+void Mesh::drawInRun(const DrawRun& run) const
+{
+    assert(built);
+    if(!built) return;
+
+    Camera3D::drawFromBase(run.camBase, ((run.camRegPos-chkPos)*32).toFloat()-subPos);
+    VAO::bind(glVAO);
+    glDrawElements(GL_TRIANGLES, drawnIndexCount, GL_UNSIGNED_INT, nullptr);
+}
+void Mesh::endRun(const DrawRun& run)
+{
+    VAO::unbind();
+    unbindAtlases(run.atlases);
+}
+void Mesh::bindAtlases(Shader* shader) const
+{
     if(atlases.size()!=0) {
         unsigned int numDiffuse = 0;
         unsigned int numSpecular = 0;
@@ -84,18 +122,13 @@ void Mesh::draw(Shader* shader, Camera3D* cam) const
     //Paged atlases carry the page (array layer) in the integer part of u; single-page (and absent) atlases
     //keep raw pass-through UVs so REPEAT-dependent meshes (e.g. sphere seams with u slightly >1) still work.
     bool atlasPaged = atlases.size()!=0 && atlases[0]->getPageCount()>1;
-    GLint atlasPagedLoc = glGetUniformLocation(shader->getID(), "atlasPaged");
+    GLint atlasPagedLoc = shader->getUniformLoc("atlasPaged");
     if(atlasPagedLoc!=-1) glUniform1i(atlasPagedLoc, atlasPaged ? 1 : 0);
-
-    VAO::bind(glVAO);
-    assert(glIsVertexArray(glVAO) == GL_TRUE);
-    glDrawElements(GL_TRIANGLES, drawnIndexCount, GL_UNSIGNED_INT, nullptr);
-    VAO::unbind();
-
-    if(atlases.size()!=0) {
-        for(size_t i = 0; i<atlases.size(); i++) {
-            atlases[i]->unbind();
-        }
+}
+void Mesh::unbindAtlases(const std::vector<Atlas*>& atlases)
+{
+    for(size_t i = 0; i<atlases.size(); i++) {
+        atlases[i]->unbind();
     }
 }
 

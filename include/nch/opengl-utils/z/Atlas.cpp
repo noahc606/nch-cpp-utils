@@ -92,7 +92,7 @@ void Atlas::unbind() {
 }
 void Atlas::texUnit(Shader* shader, const char* uniform, GLuint unit)
 {
-    GLuint texUni = glGetUniformLocation(shader->getID(), uniform);
+    GLint texUni = shader->getUniformLoc(uniform);
     shader->useProgram();
     glUniform1i(texUni, unit);
 }

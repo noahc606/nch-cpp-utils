@@ -170,7 +170,12 @@ GLuint Shader::getID() const {
     return id;
 }
 GLint Shader::getUniformLoc(const std::string& name) const {
-    return glGetUniformLocation(id, name.c_str());
+    auto itr = uniformLocs.find(name);
+    if(itr!=uniformLocs.end()) return itr->second;
+
+    GLint loc = glGetUniformLocation(id, name.c_str());
+    uniformLocs.emplace(name, loc);
+    return loc;
 }
 std::set<std::string> Shader::getUniformList() const {
     return uniformList;

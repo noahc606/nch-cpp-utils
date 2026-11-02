@@ -47,12 +47,29 @@ public:
         }
     };
 
+    /**
+     * @brief A run of draws sharing a shader, a camera and a set of atlases: beginRun once, drawInRun per mesh, endRun
+     * once. draw() sets all of that up again for every mesh, which is most of what a mesh costs when there are
+     * thousands of them. Only for meshes with no scale or rotation (the run's model matrix is identity) and no
+     * skybox. Nothing else may change the bound program, atlases or VAO until endRun.
+     */
+    struct DrawRun {
+        nch::Camera3D::DrawBase camBase;
+        nch::Vec3i64 camRegPos = {0};
+        std::vector<Atlas*> atlases;
+    };
+
     Mesh();
     Mesh(const std::vector<Atlas*>& atlases);
     Mesh(Mesh&& other) noexcept;
     ~Mesh();
 
     void draw(nch::Shader* shader, nch::Camera3D* cam) const;
+    //'atlasSource' only lends the run its atlases, so any mesh that will be in the run does.
+    static DrawRun beginRun(nch::Shader* shader, nch::Camera3D* cam, const Mesh& atlasSource);
+    void drawInRun(const DrawRun& run) const;
+    //Leaves GL as a draw() would have.
+    static void endRun(const DrawRun& run);
     int getInternalVerticesSize();
     int getInternalIndicesSize();
     bool isBuilt();
@@ -87,6 +104,8 @@ public:
 private:
     void setup();
     void cleanup();
+    void bindAtlases(nch::Shader* shader) const;
+    static void unbindAtlases(const std::vector<Atlas*>& atlases);
 
     bool built = false;
     GLuint glVAO, glVBO, glEBO;

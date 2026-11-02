@@ -33,6 +33,21 @@ public:
     void drawFromPos(Shader* sdr);
     void drawSkybox(Shader* sdr);
     glm::mat4 getCMatrixForOffset(nch::Vec3f offset) const;
+    /**
+     * @brief What every drawFromPos with one shader works out again: the matrix, which costs a lookAt and a
+     * perspective, and the uniform lookups. Across a run of draws only the offset differs, and that only moves
+     * the matrix's last column. It goes stale as soon as the camera moves, so don't keep one past the run.
+     */
+    struct DrawBase {
+        glm::mat4 cMatrix = glm::mat4(1.0f);
+        nch::Vec3f eye = {0, 0, 0};
+        bool matrixTakesOffset = true; //False under setOverrideMatrix, which drawFromPos never offsets.
+        GLint camPosLoc = -1;
+        GLint camMatrixLoc = -1;
+    };
+    DrawBase getDrawBase(Shader* sdr) const;
+    //drawFromPos(sdr, offset) for the shader 'base' was made with. Leaves getCMatrix() alone.
+    static void drawFromBase(const DrawBase& base, nch::Vec3f offset);
 
     template<typename VecX> static VecX dirToVecX(int dir)
     {

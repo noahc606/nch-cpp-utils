@@ -3,6 +3,7 @@
 #include <nch/math-utils/vec3.h>
 #include <set>
 #include <string>
+#include <unordered_map>
 
 namespace nch { class Shader {
 public:
@@ -32,4 +33,6 @@ private:
     std::set<std::string> uniformList;
     std::string uniformCamMatrix = "";
     std::string uniformCamPos = "";
+    //A location never changes once the program is linked, and asking the driver is a string search every time.
+    mutable std::unordered_map<std::string, GLint> uniformLocs;
 }; }
