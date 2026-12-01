@@ -100,6 +100,9 @@ glm::dmat3 MeshTreeNode::getWorldRotation() const {
     if(tree && tree->isBaseRotationActive()) return tree->getBaseRotation()*worldRotMat;
     return worldRotMat;
 }
+Vec3d MeshTreeNode::getWorldEulerRotation() const {
+    return matToEulerZYXdeg(getWorldRotation());
+}
 
 void MeshTreeNode::addChild(const std::string& name, Vec3d absOrigin, Vec3d relativeRot) {
     MeshTreeNode* child = new MeshTreeNode();

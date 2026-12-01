@@ -137,6 +137,28 @@ bool FsUtils::dirExists(std::string path)
     return false;
 }
 
+int64_t FsUtils::getLastModifiedTimeNS(std::string path)
+{
+    #if ( defined(_WIN32) || defined(WIN32) )
+        WIN32_FILE_ATTRIBUTE_DATA fad;
+        if(!GetFileAttributesExA(path.c_str(), GetFileExInfoStandard, &fad)) return -1;
+        //FILETIME counts 100ns intervals since 1601-01-01
+        uint64_t ft = ((uint64_t)fad.ftLastWriteTime.dwHighDateTime<<32) | fad.ftLastWriteTime.dwLowDateTime;
+        return ((int64_t)ft-116444736000000000LL)*100;
+    #elif ( defined(__APPLE__) && defined(__MACH__) )
+        struct stat sb;
+        if(stat(path.c_str(), &sb)!=0) return -1;
+        return (int64_t)sb.st_mtimespec.tv_sec*1000000000LL + sb.st_mtimespec.tv_nsec;
+    #elif ( defined(__unix__) || defined(__unix) )
+        struct stat sb;
+        if(stat(path.c_str(), &sb)!=0) return -1;
+        return (int64_t)sb.st_mtim.tv_sec*1000000000LL + sb.st_mtim.tv_nsec;
+    #else
+        nch::Log::error(__PRETTY_FUNCTION__, "Unknown operating system, returning -1. Are you on Windows/Unix?");
+        return -1;
+    #endif
+}
+
 /// @brief Searches for a symlink at the given 'path' and returns true if it was found, false if not.
 /// @param path The path of the potential symlink to look for.
 /// @return Whether or not a symlink at 'path' exists.

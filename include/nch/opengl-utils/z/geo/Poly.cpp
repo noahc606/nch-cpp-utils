@@ -1,12 +1,10 @@
 #include "Poly.h"
 #include <assert.h>
 #include <glm/glm.hpp>
+#include <nch/opengl-utils/camera3d.h>
+#include <nch/opengl-utils/geo.h>
 #include <sstream>
 #include <stdexcept>
-#include "Tri.h"
-#include "Quad.h"
-#include "GeoUtils.h"
-#include "Camera3D.h"
 using namespace nch;
 
 Poly::Poly(){}

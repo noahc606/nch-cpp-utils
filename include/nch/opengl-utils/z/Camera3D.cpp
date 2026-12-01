@@ -24,7 +24,7 @@ Camera3D::~Camera3D(){}
 
 void Camera3D::tick(bool focusChangingAllowed)
 {
-    ticksSinceLastUnfocus++;
+    ticksSinceFocusChange++;
     lastTickTimeNS = Timer::getCurrentTimeNS();
     if(sdlWinW<=0 || sdlWinH<=0) {
         throw std::runtime_error(Log::getFormattedString(
@@ -297,13 +297,11 @@ void Camera3D::setFocused(bool focused) {
     if(!sdlWin) throw std::runtime_error("Cameras with a null SDL window are valid, but cannot be focused");
     if(Camera3D::focused!=focused) {
         SDL_WarpMouseInWindow(sdlWin, sdlWinW/2, sdlWinH/2);
+        ticksSinceFocusChange = 0;
     }
     Camera3D::focused = focused;
-
-    if(!focused) {
-        ticksSinceLastUnfocus = 0;
-    }
 }
+void Camera3D::setCursorManaged(bool managed) { cursorManaged = managed; }
 void Camera3D::setWindow(SDL_Window* win, nch::Vec2i virtualWinDims) {
     setWindow(win);
     setWindow(virtualWinDims);
@@ -510,9 +508,9 @@ void Camera3D::subtickRotation()
 {
     if(!sdlWin) throw std::runtime_error("Cameras with a null SDL window are valid, but cannot use subtickRotation()");
     if(focused) {
-        SDL_ShowCursor(SDL_DISABLE);
+        if(cursorManaged) SDL_ShowCursor(SDL_DISABLE);
     } else {
-        SDL_ShowCursor(SDL_ENABLE);
+        if(cursorManaged) SDL_ShowCursor(SDL_ENABLE);
         return;
     }
 
@@ -526,7 +524,8 @@ void Camera3D::subtickRotation()
         SDL_WarpMouseInWindow(sdlWin, sdlWinW/2, sdlWinH/2);
         dmx = sdlWinW/2-lmx;
         dmy = sdlWinH/2-lmy;
-        if(ticksSinceLastUnfocus<3) {
+        //Right after a focus change the old position is stale (see ticksSinceFocusChange): just recenter
+        if(ticksSinceFocusChange<3) {
             dmx = 0;
             dmy = 0;
         }

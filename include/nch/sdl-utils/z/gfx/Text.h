@@ -5,7 +5,7 @@
 #include <cstdint>
 #include <string>
 #include <vector>
-#include "Color.h"
+#include "nch/cpp-utils/color.h"
 
 namespace nch { class Text {
 public:

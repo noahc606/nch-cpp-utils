@@ -16,6 +16,7 @@ public:
     nch::Vec3d getAbsoluteOrigin() const;
     nch::Vec3d getWorldPos() const; //the rendered (base-rotated) world position
     glm::dmat3 getWorldRotation() const; //the rendered (base-rotated) world rotation; its columns are the node's own axes
+    nch::Vec3d getWorldEulerRotation() const; //getWorldRotation() as ZYX Euler (deg): what this node's mesh is drawn with
     nch::Vec3d getRotation() const; //rotation relative to the parent (ZYX Euler, deg)
 
     void addChild(const std::string& name, nch::Vec3d absoluteOrigin, nch::Vec3d relativeRot);

@@ -69,6 +69,11 @@ public:
      */
     static std::map<std::string, Entry> buildPagedAtlas(const std::map<std::string, SDL_Surface*>& collection, int maxPageSize, int& outSize, int& outPageCount);
     static void blitWithPadding(SDL_Surface* src, SDL_Surface* dst, int dstX, int dstY);
+    /**
+     * @brief Read a "colormod" value: an array of 3 or 4 ints, or a 6/8-digit hex string ("#00aaff", "ffffffaa").
+     * @return False (leaving the outputs untouched) when the value is neither form.
+     */
+    static bool parseColormod(const nlohmann::json& cm, Uint8& outR, Uint8& outG, Uint8& outB, Uint8& outA);
 private:
     static int filterMipLevels;
     static float filterAnisotropy;
@@ -112,11 +117,6 @@ private:
     //Compose one image from an "applied_elements" array (layered img + colormod); nullptr (having
     //logged 'srcPath', which only names the JSON - 'jsonDir' is what "img" paths resolve against) on failure.
     static SDL_Surface* compositeFromElements(const nlohmann::json& appliedElems, const std::string& jsonDir, const std::string& srcPath);
-    /**
-     * @brief Read a "colormod" value: an array of 3 or 4 ints, or a 6/8-digit hex string ("#00aaff", "ffffffaa").
-     * @return False (leaving the outputs untouched) when the value is neither form.
-     */
-    static bool parseColormod(const nlohmann::json& cm, Uint8& outR, Uint8& outG, Uint8& outB, Uint8& outA);
     //Return a mirrored copy of 'src' (horizontally and/or vertically), freeing 'src'; returns 'src' unchanged when neither flag is set.
     static SDL_Surface* mirrorSurface(SDL_Surface* src, bool mirrorH, bool mirrorV);
     /**

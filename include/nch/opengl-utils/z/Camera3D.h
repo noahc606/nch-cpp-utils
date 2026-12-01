@@ -137,6 +137,9 @@ public:
     int getFacingNESW() const;
 
     void setFocused(bool focused);
+    //Whether subtickRotation shows/hides the cursor by focus (default true). False leaves it all to the caller, e.g.
+    //to show a cursor while focused.
+    void setCursorManaged(bool managed);
     void setWindow(SDL_Window* win, nch::Vec2i virtualWinDims);
     void setWindow(SDL_Window* win);
     void setWindow(nch::Vec2i virtualWinDims);
@@ -212,7 +215,10 @@ private:
 
     bool focused = false;
     bool freeOrient = false; //See setFreeOrientation. When true, 'up' is the live up axis and may be non-+Y.
-    uint64_t ticksSinceLastUnfocus = 0;
+    //Mouse-look ignores the mouse for a few ticks after this resets: setFocused warps the cursor to the center, but SDL
+    //keeps reporting its old position until the warp's motion event arrives
+    uint64_t ticksSinceFocusChange = 0;
+    bool cursorManaged = true; //See setCursorManaged
     uint64_t lastTickTimeNS = 0;
     uint64_t tickTimeNS = 0;
     static uint64_t frameTimeNS; //See beginFrame

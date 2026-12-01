@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -26,6 +27,12 @@ public:
     static bool dirExists(std::string dirPath);
     static bool fileExists(std::string rfPath);
     static bool symlinkExists(std::string lnkPath);
+    /**
+     * @brief When the file or dir at 'path' was last modified (following symlinks).
+     * @return Nanoseconds since the Unix epoch, or -1 if 'path' doesn't exist or can't be read. Precision is whatever
+     * the filesystem keeps (100ns on Windows), so only compare results with each other.
+     */
+    static int64_t getLastModifiedTimeNS(std::string path);
     static std::vector<std::string> lsx(std::string dirPath, ListSettings& lise);
     static std::vector<std::string> ls(std::string dirPath, int maxItemsToList);
     static std::vector<std::string> ls(std::string dirPath);
