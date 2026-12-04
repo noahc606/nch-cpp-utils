@@ -75,6 +75,11 @@ public:
 
     void reload();
     /**
+     * @brief Rebuild from a new set of image dirs, keeping this object (and so every Mesh pointing at
+     *        it) and any base atlas it mirrors.
+     */
+    void reload(const std::vector<std::string>& paths, const std::vector<std::string>& prefixes);
+    /**
      * @brief Advance any time-animated entries and re-upload only the frames that changed.
      *        Binds this atlas' GL_TEXTURE_2D_ARRAY, so call within a live GL context (not inside
      *        a GLSDL SDL save/restore section). Cheap when idle: throttled and self-guarded per entry.

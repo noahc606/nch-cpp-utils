@@ -129,6 +129,12 @@ void Atlas::reload() {
 	destroy();
 	build();
 }
+void Atlas::reload(const std::vector<std::string>& paths, const std::vector<std::string>& prefixes) {
+	buildInfo.source = BuildInfo::Source::MultiplePaths;
+	buildInfo.multPaths = paths;
+	buildInfo.multPrefixes = prefixes;
+	reload();
+}
 void Atlas::destroy() {
 	unit = 0;
 	if(id!=0) glDeleteTextures(1, &id);
