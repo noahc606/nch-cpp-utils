@@ -5,6 +5,7 @@
 #include <sstream>
 #include <unistd.h>
 #include "FilePath.h"
+#include "FsWinRecycleBin.h"
 #include "nch/cpp-utils/log.h"
 #include "nch/cpp-utils/string-utils.h"
 
@@ -14,7 +15,10 @@
     #include "fileapi.h"
     #include <windows.h>
 #elif ( defined(__unix__) || defined(__unix) || (defined(__APPLE__) && defined(__MACH__)) )
+    #include <cstdlib>
+    #include <ctime>
     #include <dirent.h>
+    #include <fcntl.h>
     #include <sys/stat.h>
 #endif
 
@@ -360,6 +364,32 @@ std::string FsUtils::getPathWithRequiredExtension(std::string path, std::string 
     }
     return potentialFile;
 }
+bool FsUtils::moveToTrash(std::string path)
+{
+    #if ( defined(_WIN32) || defined(WIN32) )
+        return FsWinRecycleBin::moveToRecycleBin(path);
+    #elif ( defined(__unix__) || defined(__unix) || (defined(__APPLE__) && defined(__MACH__)) )
+        //"dir/" must trash "dir" itself.
+        while(path.size()>1 && path.back()=='/') path.pop_back();
+        struct stat itemSt;
+        if(path.empty() || lstat(path.c_str(), &itemSt)!=0) return false;
+
+        //Absolute, through the parent's real path but not the item's own: a symlink is trashed as the link.
+        size_t slash = path.rfind('/');
+        std::string base = (slash==std::string::npos) ? path : path.substr(slash+1);
+        if(base=="." || base==".." || path=="/") return false;
+        char* rp = realpath(getParentPath(path).c_str(), nullptr);
+        if(rp==nullptr) return false;
+        std::string parent = rp;
+        free(rp);
+        std::string absPath = (parent=="/") ? "/"+base : parent+"/"+base;
+
+        return moveToUnixTrash(absPath, (uint64_t)itemSt.st_dev);
+    #else
+        Log::error(__PRETTY_FUNCTION__, "Unknown operating system, nothing was moved");
+        return false;
+    #endif
+}
 
 void FsUtils::setLogWarnings(bool lw) {
     logWarnings = lw;
@@ -408,4 +438,166 @@ bool FsUtils::tryAddToDirentList(std::string dirPath, std::vector<std::string>& 
 
     //If neither...?
     return false;
+}
+bool FsUtils::moveToUnixTrash(const std::string& absPath, uint64_t dev)
+{
+    #if ( defined(__unix__) || defined(__unix) || (defined(__APPLE__) && defined(__MACH__)) )
+        std::string base = absPath.substr(absPath.rfind('/')+1);
+
+        #if ( defined(__APPLE__) && defined(__MACH__) )
+            //Finder's trash keeps no info files: just a free name in ~/.Trash, on the item's own volume.
+            const char* home = getenv("HOME");
+            if(home==nullptr || home[0]!='/') return false;
+            std::string trash = std::string(home)+"/.Trash";
+            struct stat ts;
+            if(stat(trash.c_str(), &ts)!=0 || !S_ISDIR(ts.st_mode) || (uint64_t)ts.st_dev!=dev) return false;
+            for(int i = 1; i<10000; i++) {
+                std::string dest = trash+"/"+((i==1) ? base : StringUtils::cat(base, " ", i));
+                struct stat ds;
+                if(lstat(dest.c_str(), &ds)==0) continue;
+                return rename(absPath.c_str(), dest.c_str())==0;
+            }
+            return false;
+        #else
+            std::string trash, topDir;
+            if(!findTrashDir(absPath, dev, trash, topDir)) return false;
+
+            //Path= is relative to the mount for a mount's own trash, absolute for the home trash.
+            std::string infoPath = absPath;
+            if(!topDir.empty()) infoPath = absPath.substr((topDir=="/") ? 1 : topDir.size()+1);
+            char date[32];
+            time_t now = time(nullptr);
+            struct tm lt;
+            localtime_r(&now, &lt);
+            strftime(date, sizeof(date), "%Y-%m-%dT%H:%M:%S", &lt);
+            std::string info = StringUtils::cat("[Trash Info]\nPath=", percentEncodePath(infoPath), "\nDeletionDate=", date, "\n");
+
+            //A name is claimed by creating its .trashinfo exclusively, before anything moves (the spec's rule).
+            for(int i = 1; i<10000; i++) {
+                std::string name = (i==1) ? base : StringUtils::cat(base, ".", i);
+                std::string infoFile = trash+"/info/"+name+".trashinfo";
+                std::string dest = trash+"/files/"+name;
+                int fd = open(infoFile.c_str(), O_WRONLY | O_CREAT | O_EXCL, 0600);
+                if(fd<0) {
+                    if(errno==EEXIST) continue;
+                    return false;
+                }
+                struct stat ds;
+                bool taken = lstat(dest.c_str(), &ds)==0;
+                bool written = !taken && write(fd, info.data(), info.size())==(ssize_t)info.size();
+                close(fd);
+                if(taken) { unlink(infoFile.c_str()); continue; }
+                //rename() never copies: across filesystems it fails (EXDEV) and the item stays put.
+                if(!written || rename(absPath.c_str(), dest.c_str())!=0) {
+                    unlink(infoFile.c_str());
+                    return false;
+                }
+                return true;
+            }
+            return false;
+        #endif
+    #else
+        return false;
+    #endif
+}
+bool FsUtils::findTrashDir(const std::string& absPath, uint64_t dev, std::string& outTrash, std::string& outTopDir)
+{
+    #if ( defined(__unix__) || defined(__unix) || (defined(__APPLE__) && defined(__MACH__)) )
+        //The home trash ($XDG_DATA_HOME/Trash), when the item shares its device.
+        std::string dataHome = "";
+        const char* xdg = getenv("XDG_DATA_HOME");
+        const char* home = getenv("HOME");
+        if(xdg!=nullptr && xdg[0]=='/')        dataHome = xdg;
+        else if(home!=nullptr && home[0]=='/') dataHome = std::string(home)+"/.local/share";
+        uint64_t homeDev = 0;
+        if(!dataHome.empty() && getNearestDevice(dataHome+"/Trash", homeDev) && homeDev==dev) {
+            std::string trash = dataHome+"/Trash";
+            if(!makePrivateDirs(trash+"/files") || !makePrivateDirs(trash+"/info")) return false;
+            outTrash = trash;
+            outTopDir = "";
+            return true;
+        }
+
+        //Otherwise its mount's: the topmost directory still on the item's device.
+        std::string topDir = getParentPath(absPath);
+        while(topDir!="/") {
+            std::string up = getParentPath(topDir);
+            struct stat st;
+            if(stat(up.c_str(), &st)!=0 || (uint64_t)st.st_dev!=dev) break;
+            topDir = up;
+        }
+        std::string root = (topDir=="/") ? "" : topDir;
+        std::string uid = StringUtils::cat((unsigned long)getuid());
+
+        //An admin's $topdir/.Trash counts only as a real, sticky directory; failing that, $topdir/.Trash-$uid.
+        std::vector<std::string> candidates;
+        struct stat ats;
+        std::string admin = root+"/.Trash";
+        if(lstat(admin.c_str(), &ats)==0 && S_ISDIR(ats.st_mode) && (ats.st_mode & S_ISVTX)) candidates.push_back(admin+"/"+uid);
+        candidates.push_back(root+"/.Trash-"+uid);
+        for(const std::string& trash : candidates) {
+            if(!makePrivateDirs(trash+"/files") || !makePrivateDirs(trash+"/info")) continue;
+            struct stat ts;
+            if(lstat(trash.c_str(), &ts)!=0 || !S_ISDIR(ts.st_mode) || ts.st_uid!=getuid() || (uint64_t)ts.st_dev!=dev) continue;
+            outTrash = trash;
+            outTopDir = topDir;
+            return true;
+        }
+        return false;
+    #else
+        return false;
+    #endif
+}
+bool FsUtils::makePrivateDirs(const std::string& path)
+{
+    #if ( defined(__unix__) || defined(__unix) || (defined(__APPLE__) && defined(__MACH__)) )
+        struct stat st;
+        for(size_t i = 1; i<=path.size(); i++) {
+            if(i<path.size() && path[i]!='/') continue;
+            std::string prefix = path.substr(0, i);
+            if(mkdir(prefix.c_str(), 0700)==0 || errno==EEXIST) continue;
+            //A directory we may not write in can still exist.
+            if(stat(prefix.c_str(), &st)!=0 || !S_ISDIR(st.st_mode)) return false;
+        }
+        return stat(path.c_str(), &st)==0 && S_ISDIR(st.st_mode);
+    #else
+        return false;
+    #endif
+}
+bool FsUtils::getNearestDevice(const std::string& path, uint64_t& outDev)
+{
+    #if ( defined(__unix__) || defined(__unix) || (defined(__APPLE__) && defined(__MACH__)) )
+        std::string cur = path;
+        while(true) {
+            struct stat st;
+            if(stat(cur.c_str(), &st)==0) {
+                outDev = (uint64_t)st.st_dev;
+                return true;
+            }
+            if(cur=="/" || cur==".") return false;
+            cur = getParentPath(cur);
+        }
+    #else
+        return false;
+    #endif
+}
+std::string FsUtils::getParentPath(const std::string& path)
+{
+    size_t slash = path.rfind('/');
+    if(slash==std::string::npos) return ".";
+    if(slash==0) return "/";
+    return path.substr(0, slash);
+}
+std::string FsUtils::percentEncodePath(const std::string& path)
+{
+    static const char* HEX = "0123456789ABCDEF";
+    std::string ret;
+    for(unsigned char c : path) {
+        bool keep = (c>='A' && c<='Z') || (c>='a' && c<='z') || (c>='0' && c<='9') || c=='-' || c=='.' || c=='_' || c=='~' || c=='/';
+        if(keep) { ret += (char)c; continue; }
+        ret += '%';
+        ret += HEX[c>>4];
+        ret += HEX[c&15];
+    }
+    return ret;
 }

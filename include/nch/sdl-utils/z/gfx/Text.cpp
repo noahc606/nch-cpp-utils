@@ -32,6 +32,7 @@ Text::Text(Text&& obj) noexcept {
     text = std::move(obj.text);
     font = obj.font;
     textColor = obj.textColor;
+    alphaMod = obj.alphaMod;
     wrapLength = obj.wrapLength;
     lineHeight = obj.lineHeight;
     lineSpacing = obj.lineSpacing;
@@ -63,6 +64,7 @@ Text& Text::operator=(const Text& obj)
     text = obj.text;
     font = obj.font;
     textColor = obj.textColor;
+    alphaMod = obj.alphaMod;
     wrapLength = obj.wrapLength;
     lineHeight = obj.lineHeight;
     lineSpacing = obj.lineSpacing;
@@ -112,7 +114,7 @@ void Text::draw(int x, int y) const
     dst.w = width*scale; dst.h = height*scale;
 
     if(darkenBackground) {
-        GLSDL_SetRenderDrawColor(rend, 255-textColor.r, 255-textColor.g, 255-textColor.b, 100);
+        GLSDL_SetRenderDrawColor(rend, 255-textColor.r, 255-textColor.g, 255-textColor.b, getModdedAlpha(100));
         GLSDL_RenderFillRect(rend, &dst);
     }
 
@@ -123,14 +125,14 @@ void Text::draw(int x, int y) const
 
         Color sc = getShadowColorFor(textColor);
         GLSDL_SetTextureColorMod(txtTex, sc.r, sc.g, sc.b);
-        GLSDL_SetTextureAlphaMod(txtTex, 255*shadow.fadeFactor);
+        GLSDL_SetTextureAlphaMod(txtTex, getModdedAlpha(255*shadow.fadeFactor));
         GLSDL_RenderCopy(rend, txtTex, NULL, &dst);
 
         dst.x -= (shadow.dx*scale); dst.y -= (shadow.dy*scale);
     }
 
     GLSDL_SetTextureColorMod(txtTex, textColor.r, textColor.g, textColor.b);
-    GLSDL_SetTextureAlphaMod(txtTex, textColor.a);
+    GLSDL_SetTextureAlphaMod(txtTex, getModdedAlpha(textColor.a));
     GLSDL_RenderCopy(rend, txtTex, NULL, &dst);
 }
 
@@ -150,7 +152,7 @@ void Text::drawFormatted(int x, int y) const
 
     if(darkenBackground) {
         SDL_Rect bg = {bx, by, (int)(width*scale), (int)(height*scale)};
-        GLSDL_SetRenderDrawColor(rend, 255-textColor.r, 255-textColor.g, 255-textColor.b, 100);
+        GLSDL_SetRenderDrawColor(rend, 255-textColor.r, 255-textColor.g, 255-textColor.b, getModdedAlpha(100));
         GLSDL_RenderFillRect(rend, &bg);
     }
 
@@ -163,7 +165,7 @@ void Text::drawFormatted(int x, int y) const
         hr.y = by+(int)(r.src.y*scale);
         hr.w = (int)(r.src.w*scale);
         hr.h = (int)(linePitch*scale);
-        GLSDL_SetRenderDrawColor(rend, r.style.bg.r, r.style.bg.g, r.style.bg.b, r.style.bg.a);
+        GLSDL_SetRenderDrawColor(rend, r.style.bg.r, r.style.bg.g, r.style.bg.b, getModdedAlpha(r.style.bg.a));
         GLSDL_RenderFillRect(rend, &hr);
     }
 
@@ -217,6 +219,7 @@ GLSDL_Texture* Text::getTexture() const {
     return txtTex;
 }
 TTF_Font* Text::getFont() const { return font; }
+uint8_t Text::getAlphaMod() const { return alphaMod; }
 
 bool Text::setScale(double scale)
 {
@@ -319,6 +322,7 @@ void Text::setShadowDarkenFactor(float factor)
     if(factor>1.0f) factor = 1.0f;
     shadow.darkenFactor = factor;
 }
+void Text::setAlphaMod(uint8_t am) { alphaMod = am; }
 
 void Text::updateTextTexture()
 {
@@ -638,10 +642,10 @@ void Text::drawRunPass(int bx, int by, bool shadowPass) const
             dst.y += (int)(shadow.dy*scale);
             Color sc = getShadowColorFor(fg);
             GLSDL_SetTextureColorMod(txtTex, sc.r, sc.g, sc.b);
-            GLSDL_SetTextureAlphaMod(txtTex, 255*shadow.fadeFactor);
+            GLSDL_SetTextureAlphaMod(txtTex, getModdedAlpha(255*shadow.fadeFactor));
         } else {
             GLSDL_SetTextureColorMod(txtTex, fg.r, fg.g, fg.b);
-            GLSDL_SetTextureAlphaMod(txtTex, fg.a);
+            GLSDL_SetTextureAlphaMod(txtTex, getModdedAlpha(fg.a));
         }
 
         GLSDL_RenderCopy(rend, txtTex, &src, &dst);
@@ -656,6 +660,10 @@ Color Text::getShadowColorFor(const Color& fg) const
     }
     if(shadow.customColor.a==0) return Color(255-fg.r, 255-fg.g, 255-fg.b, 255);
     return shadow.customColor;
+}
+uint8_t Text::getModdedAlpha(double a) const
+{
+    return (uint8_t)(a*alphaMod/255.0);
 }
 
 int Text::getEffWrapLength() const

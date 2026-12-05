@@ -51,6 +51,7 @@ public:
     char16_t getSentinel() const;
     GLSDL_Texture* getTexture() const;
     TTF_Font* getFont() const;
+    uint8_t getAlphaMod() const;
 
     bool setScale(double scale);
     void setGridlock(int px);
@@ -92,6 +93,11 @@ public:
      * bright), so span-colored text keeps a shadow that matches it. 0 turns the mode back off.
      */
     void setShadowDarkenFactor(float factor);
+    /**
+     * @brief Multiply the opacity of everything drawn - text, span colors, highlights and shadows -
+     *        by am/255. Applied at draw time, so changing it every frame (a fade) rebakes nothing.
+     */
+    void setAlphaMod(uint8_t am);
     void updateTextTexture();
 
 private:
@@ -145,6 +151,8 @@ private:
     int getEffTabAdvance() const;
     //Shared by draw() and drawFormatted(): the shadow color for a run drawn in 'fg'.
     Color getShadowColorFor(const Color& fg) const;
+    //An alpha with alphaMod applied.
+    uint8_t getModdedAlpha(double a) const;
     void drawRunPass(int bx, int by, bool shadowPass) const;
 
     GLSDL_Renderer* rend = nullptr;
@@ -161,6 +169,7 @@ private:
     std::u16string text = u"";
     TTF_Font* font = nullptr;
     Color textColor = Color(255, 255, 255);
+    uint8_t alphaMod = 255;
     int wrapLength = 9999;
     int lineHeight = 0;  //Base line-to-line distance; 0 derives it from TTF_FontHeight.
     int lineSpacing = 0; //Extra unscaled pixels added on top of the line height.
