@@ -168,6 +168,9 @@ public:
     //Slerp 'up' a fraction toward 'target' (need not be unit), carrying 'forward' by the same rotation
     //so the look direction stays put relative to the body. Used for ground-normal / gravity alignment.
     void alignUpTo(nch::Vec3f target, float frac);
+    //Set the free-orientation (forward, up) basis outright, e.g. carried by a rotating frame of reference.
+    //'up' is taken as given (it need not be exactly perpendicular to forward). Free-orientation cameras only.
+    void setFreeBasis(nch::Vec3f forward, nch::Vec3f up);
     void setRotVec(nch::Vec3f rotVec);
     void setExtraRotVec(nch::Vec3f extraRotVec);
     void setFOV(float fov);

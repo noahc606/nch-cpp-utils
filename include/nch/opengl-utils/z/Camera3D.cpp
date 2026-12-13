@@ -414,6 +414,10 @@ void Camera3D::alignUpTo(Vec3f target, float frac) {
     glm::vec3 nf = glm::normalize(rotateAbout(f, axis, rot)); //carry the look along so the view doesn't jump
     commitBasis(nf, nu);
 }
+void Camera3D::setFreeBasis(Vec3f forward, Vec3f upv) {
+    if(forward.length2()<1e-12 || upv.length2()<1e-12) return;
+    commitBasis(glm::vec3(forward.x, forward.y, forward.z), glm::vec3(upv.x, upv.y, upv.z));
+}
 void Camera3D::setExtraRotVec(Vec3f extraRotVec) {
     Camera3D::extraRotVec = extraRotVec;
 }
