@@ -2,6 +2,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 #include <nch/cpp-utils/log.h>
+#include <nch/cpp-utils/string-utils.h>
 #include <nch/math-utils/chunkmath.h>
 #include <nch/math-utils/consts.h>
 #include <nch/sdl-utils/input.h>
@@ -132,7 +133,16 @@ Vec3f Camera3D::dirToVec(int dir) {
 std::string Camera3D::dirToString(int dir)
 {
     if(dir>=EAST && dir<=NORTH) return dirStrings[dir];
-    return dirStrings[UNKNOWN];
+    return dirStrings.back(); //"unknown": UNKNOWN is -1, so it can't index the list
+}
+int Camera3D::parseFaceName(const std::string& faceStr)
+{
+    for(int d = EAST; d<=NORTH; d++) {
+        Vec3i v = dirToVecI(d);
+        std::string axis = nch::cat(v.x+v.y+v.z<0 ? "-" : "+", v.x!=0 ? "x" : (v.y!=0 ? "y" : "z"));
+        if(faceStr==dirToString(d) || faceStr==axis) return d;
+    }
+    return UNKNOWN;
 }
 int Camera3D::flippedDir(int dir)
 {

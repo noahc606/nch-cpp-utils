@@ -42,6 +42,15 @@ std::vector<std::string> StringUtils::split(const std::string& toSplit, char del
     //Return 'res'
     return res;
 }
+std::vector<std::string> StringUtils::splitCSV(const std::string& s)
+{
+    std::vector<std::string> ret;
+    for(const std::string& piece : split(s, ',')) {
+        std::string pieceTrimmed = trimmed(piece, " ");
+        if(!pieceTrimmed.empty()) ret.push_back(pieceTrimmed);
+    }
+    return ret;
+}
 
 std::vector<int64_t> StringUtils::parseI64Array(std::string s)
 {

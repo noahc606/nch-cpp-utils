@@ -65,6 +65,9 @@ public:
     static nch::Vec3i dirToVecI(int dir);
     static nch::Vec3f dirToVec(int dir);
     static std::string dirToString(int dir);
+    //The direction named either by dirToString's word for it ("north") or by the signed axis it points down ("+z").
+    //UNKNOWN when it is neither.
+    static int parseFaceName(const std::string& faceStr);
     static int flippedDir(int dir);
     static Vec3f getNearestAxisVec(nch::Vec3f v);
     /**

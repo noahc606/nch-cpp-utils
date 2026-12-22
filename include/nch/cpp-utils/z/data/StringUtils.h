@@ -32,6 +32,8 @@ public:
     /// @param delim A char to split the string 'toSplit' by.
     /// @return a vector of strings where each element is a substring within 'toSplit', split by 'delim'.
     static std::vector<std::string> split(const std::string& toSplit, char delim);
+    //Split a comma-separated list into its pieces, trimmed of spaces, dropping the empty ones. No quoting.
+    static std::vector<std::string> splitCSV(const std::string& s);
     /// @brief Take in a string of the form "[#, #, #, ..., #]" and return a vector of int64s. Returns empty vector if a bad format is given.
     /// @param s The string to parse which is an I64 array.
     /// @return A parsed vector of int64_ts.
